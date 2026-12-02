@@ -1,5 +1,10 @@
 /**
- * <comments-board dn="alt.atheism" api="https://moshcoding.com" [feed] [share]>
+ * <comments-board dn="alt.atheism" api="https://moshcoding.com" [feed] [share]
+ *                 [item="https://example.org/a" | item="faq:2"] [compact] [subject="Re: …"]>
+ *
+ * item: a thread for one thing on the page (a resource, an FAQ answer). compact:
+ * shows "Comments (N)" and expands in place. subject: the default subject for new
+ * comments, so a compact thread never asks for one.
  *
  * WWWThreads-style board for one page: a topic list (subject, author, replies,
  * last post), a topic view with the full nested reply tree, Reply on any post,
@@ -13,6 +18,24 @@ import { esc, validatePost, buildThreads, ago, LIMITS } from './core.js';
 export * from './core.js';
 
 const HTMLElementBase = globalThis.HTMLElement ?? class {};
+
+/** One fetch per (api, dn) shared by every board on the page; posts carry `item`. */
+const pageData = new Map();
+export function loadPage(api, dn) {
+  const key = `${api}|${dn}`;
+  if (!pageData.has(key)) {
+    pageData.set(key, fetch(new URL(`/api/comments?dn=${encodeURIComponent(dn)}`, api).href)
+      .then((r) => r.json())
+      .then((b) => ({ posts: b.posts || [], shares: b.shares || 0 }))
+      .catch(() => ({ posts: [], shares: 0, error: true })));
+  }
+  return pageData.get(key);
+}
+
+/** The posts that belong to one board: its item, or page-level when it has none. */
+export function postsFor(posts, item) {
+  return posts.filter((p) => (p.item ?? null) === (item || null));
+}
 const TOKEN_KEY = 'pf-comments-token';
 
 export function readToken(storage = globalThis.localStorage) {
@@ -50,9 +73,17 @@ export class CommentsBoard extends HTMLElementBase {
     this.dataset.ready = '1';
     this.api = this.getAttribute('api') || 'https://moshcoding.com';
     this.dn = this.getAttribute('dn') || location.hostname;
+    this.item = this.getAttribute('item') || null;
+    this.compact = this.hasAttribute('compact');
+    this.open = !this.compact;
     this.view = { topic: null };
-    this.innerHTML = `<section class="stack comments-board" aria-labelledby="cb-title">
-      <div class="cluster" data-justify="between"><h2 id="cb-title">${esc(this.getAttribute('title') || 'Discussion')}</h2><div class="cluster" data-auth></div></div>
+    document.addEventListener('pf-comments:changed', (e) => { if (e.detail?.dn === this.dn && e.detail?.from !== this) this.render(); });
+    const hid = `cb-${Math.random().toString(36).slice(2, 8)}`;
+    this.innerHTML = this.compact
+      ? `<div class="stack comments-board" data-space="sm"><div class="cluster" data-justify="between"><button type="button" data-variant="ghost" data-toggle aria-expanded="false">Comments</button><div class="cluster" data-auth hidden></div></div>
+      <div data-body hidden></div><p class="alert" role="status" hidden></p></div>`
+      : `<section class="stack comments-board" aria-labelledby="${hid}">
+      <div class="cluster" data-justify="between"><h2 id="${hid}">${esc(this.getAttribute('title') || 'Discussion')}</h2><div class="cluster" data-auth></div></div>
       <div data-body><p class="muted">Loading posts…</p></div>
       <p class="alert" role="status" hidden></p></section>`;
     this.load();
@@ -77,15 +108,16 @@ export class CommentsBoard extends HTMLElementBase {
   }
 
   async load() {
-    try {
-      const r = await fetch(new URL(`/api/comments?dn=${encodeURIComponent(this.dn)}`, this.api).href);
-      const body = await r.json();
-      this.posts = body.posts || [];
-      this.shares = body.shares || 0;
-    } catch {
-      this.posts = [];
-      this.say('Posts could not be loaded right now.', 'danger');
-    }
+    this.page = await loadPage(this.api, this.dn);
+    if (this.page.error && !this.compact) this.say('Posts could not be loaded right now.', 'danger');
+    this.shares = this.page.shares;
+    this.querySelector('[data-toggle]')?.addEventListener('click', () => {
+      this.open = !this.open;
+      this.querySelector('[data-toggle]').setAttribute('aria-expanded', String(this.open));
+      this.querySelector('[data-body]').hidden = !this.open;
+      this.querySelector('[data-auth]').hidden = !this.open;
+      this.render();
+    });
     const hash = location.hash.match(/^#post-(\d+)$/);
     if (hash) {
       const p = this.posts.find((x) => String(x.id) === hash[1]);
@@ -94,9 +126,17 @@ export class CommentsBoard extends HTMLElementBase {
     this.render();
   }
 
+  get posts() {
+    return postsFor(this.page?.posts || [], this.item);
+  }
+
   render() {
+    const mine = this.posts;
+    const toggle = this.querySelector('[data-toggle]');
+    if (toggle) toggle.textContent = `${this.open ? 'Hide comments' : 'Comments'} (${mine.length})`;
+    if (!this.open) return;
     this.renderAuth();
-    const threads = buildThreads(this.posts || []);
+    const threads = buildThreads(mine);
     const body = this.querySelector('[data-body]');
     if (this.view.topic) {
       const topic = threads.find((t) => t.id === this.view.topic);
@@ -121,8 +161,8 @@ export class CommentsBoard extends HTMLElementBase {
         <td><time datetime="${esc(t.lastAt)}">${esc(ago(t.lastAt))}</time></td></tr>`).join('');
     body.innerHTML = `${threads.length
       ? `<table><thead><tr><th>Topic</th><th>Started by</th><th>Replies</th><th>Last post</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<p class="muted">No topics yet. Start the first one.</p>'}
-      <div class="cluster"><button type="button" data-new>New topic</button>${this.hasAttribute('share') ? '<button type="button" data-variant="secondary" data-share>Share</button>' : ''}${this.shares ? `<small class="muted">${this.shares} share${this.shares === 1 ? '' : 's'}</small>` : ''}</div>
+      : `<p class="muted">${this.compact ? 'No comments yet.' : 'No topics yet. Start the first one.'}</p>`}
+      <div class="cluster"><button type="button" data-new>${this.compact ? 'Add a comment' : 'New topic'}</button>${this.hasAttribute('share') ? '<button type="button" data-variant="secondary" data-share>Share</button>' : ''}${this.shares ? `<small class="muted">${this.shares} share${this.shares === 1 ? '' : 's'}</small>` : ''}</div>
       <div data-reply-slot="new"></div>`;
     body.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); this.view.topic = Number(a.dataset.open); history.replaceState(null, '', `#post-${a.dataset.open}`); this.render(); }));
     body.querySelector('[data-new]').addEventListener('click', () => this.compose(null));
@@ -138,8 +178,9 @@ export class CommentsBoard extends HTMLElementBase {
     if (!t) return this.say('Sign in with CoinPay to post.');
     const slot = this.querySelector(`[data-reply-slot="${parentId ?? 'new'}"]`);
     const parent = parentId ? this.posts.find((p) => p.id === parentId) : null;
+    const defSubject = this.getAttribute('subject') || '';
     slot.innerHTML = `<form class="stack" data-space="sm">
-        <label>Subject<input name="subject" maxlength="${LIMITS.subject}" ${parent ? `placeholder="${esc(/^re:/i.test(parent.subject) ? parent.subject : `Re: ${parent.subject}`)}"` : 'required'}></label>
+        ${parent || defSubject ? '' : `<label>Subject<input name="subject" maxlength="${LIMITS.subject}" required></label>`}
         <label>${parent ? 'Your reply' : 'Your post'}<textarea name="body" rows="5" maxlength="${LIMITS.body}" required></textarea></label>
         <div class="cluster"><button type="submit">${parent ? 'Post reply' : 'Post topic'}</button><button type="button" data-variant="ghost" data-cancel>Cancel</button></div>
       </form>`;
@@ -149,13 +190,14 @@ export class CommentsBoard extends HTMLElementBase {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form));
+      if (!parent && !data.subject && defSubject) data.subject = defSubject;
       const v = validatePost(data, { parent });
       if (!v.ok) return this.say(v.error, 'danger');
       form.querySelector('button[type=submit]').disabled = true;
       const res = await fetch(new URL('/api/comments', this.api).href, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${t.token}` },
-        body: JSON.stringify({ dn: this.dn, parentId: parentId || null, ...v.value }),
+        body: JSON.stringify({ dn: this.dn, parentId: parentId || null, item: this.item, ...v.value }),
       }).catch(() => null);
       const body = await res?.json().catch(() => ({}));
       if (!res?.ok) {
@@ -164,7 +206,8 @@ export class CommentsBoard extends HTMLElementBase {
         return this.say(body?.error || 'Could not post that. Try again.', 'danger');
       }
       this.say('Posted.', 'success');
-      this.posts.push(body.post);
+      this.page.posts.push(body.post);
+      document.dispatchEvent(new CustomEvent('pf-comments:changed', { detail: { dn: this.dn, from: this } }));
       this.view.topic = body.post.rootId || body.post.id;
       history.replaceState(null, '', `#post-${body.post.id}`);
       this.render();

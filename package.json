@@ -1,6 +1,6 @@
 {
   "name": "@profullstack/comments",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "WWWThreads-style threaded posts and replies for any static page: a <comments-board> web component (topic list, nested reply tree, CoinPay sign-in), shared validation and an RSS builder for syndication.",
   "type": "module",
   "license": "MIT",

@@ -11,7 +11,7 @@ sharing need "Sign in with CoinPay"**. Plain text only. Styled by
 <script type="module" src="https://unpkg.com/@profullstack/comments/src/index.js"></script>
 ```
 
-`feed` shows an RSS link: every page's posts are a feed for syndication. `share` adds a Share button (also behind CoinPay sign-in; counted once per identity).
+`item="<url>|faq:2"` gives one thing on the page its own thread (replies inherit it); `compact` shows "Comments (N)" that expands in place; `subject` is the default subject so compact threads never ask for one. `feed` shows an RSS link: every page's posts are a feed for syndication. `share` adds a Share button (also behind CoinPay sign-in; counted once per identity).
 
 ## Server contract
 

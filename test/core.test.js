@@ -38,3 +38,12 @@ test('ago and esc', () => {
   assert.equal(ago('2026-12-02T00:00:00Z', Date.parse('2026-12-02T00:00:10Z')), 'just now');
   assert.equal(esc('<"'), '&lt;&quot;');
 });
+
+test('postsFor splits page-level and per-item threads', async () => {
+  globalThis.HTMLElement ??= class {};
+  const { postsFor } = await import('../src/index.js');
+  const posts = [{ id: 1, item: null }, { id: 2, item: 'faq:1' }, { id: 3 }, { id: 4, item: 'https://x.y/' }];
+  assert.deepEqual(postsFor(posts, null).map((p) => p.id), [1, 3]);
+  assert.deepEqual(postsFor(posts, 'faq:1').map((p) => p.id), [2]);
+  assert.deepEqual(postsFor(posts, 'https://x.y/').map((p) => p.id), [4]);
+});
