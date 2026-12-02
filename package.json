@@ -1,19 +1,39 @@
 {
   "name": "@profullstack/comments",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "WWWThreads-style threaded posts and replies for any static page: a <comments-board> web component (topic list, nested reply tree, CoinPay sign-in), shared validation and an RSS builder for syndication.",
   "type": "module",
   "license": "MIT",
   "author": "Profullstack, Inc.",
   "homepage": "https://github.com/profullstack/comments#readme",
-  "repository": { "type": "git", "url": "git+https://github.com/profullstack/comments.git" },
-  "keywords": ["comments", "forum", "threads", "wwwthreads", "web-component", "coinpay", "oauth", "rss"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/profullstack/comments.git"
+  },
+  "keywords": [
+    "comments",
+    "forum",
+    "threads",
+    "wwwthreads",
+    "web-component",
+    "coinpay",
+    "oauth",
+    "rss"
+  ],
   "exports": {
     ".": "./src/index.js",
     "./core": "./src/core.js",
     "./package.json": "./package.json"
   },
-  "files": ["src", "README.md", "LICENSE"],
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test" }
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
 }

@@ -1,5 +1,5 @@
 /**
- * <comments-board dn="alt.atheism" api="https://moshcoding.com" [feed]>
+ * <comments-board dn="alt.atheism" api="https://moshcoding.com" [feed] [share]>
  *
  * WWWThreads-style board for one page: a topic list (subject, author, replies,
  * last post), a topic view with the full nested reply tree, Reply on any post,
@@ -122,11 +122,11 @@ export class CommentsBoard extends HTMLElementBase {
     body.innerHTML = `${threads.length
       ? `<table><thead><tr><th>Topic</th><th>Started by</th><th>Replies</th><th>Last post</th></tr></thead><tbody>${rows}</tbody></table>`
       : '<p class="muted">No topics yet. Start the first one.</p>'}
-      <div class="cluster"><button type="button" data-new>New topic</button><button type="button" data-variant="secondary" data-share>Share</button>${this.shares ? `<small class="muted">${this.shares} share${this.shares === 1 ? '' : 's'}</small>` : ''}</div>
+      <div class="cluster"><button type="button" data-new>New topic</button>${this.hasAttribute('share') ? '<button type="button" data-variant="secondary" data-share>Share</button>' : ''}${this.shares ? `<small class="muted">${this.shares} share${this.shares === 1 ? '' : 's'}</small>` : ''}</div>
       <div data-reply-slot="new"></div>`;
     body.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); this.view.topic = Number(a.dataset.open); history.replaceState(null, '', `#post-${a.dataset.open}`); this.render(); }));
     body.querySelector('[data-new]').addEventListener('click', () => this.compose(null));
-    body.querySelector('[data-share]').addEventListener('click', () => this.share());
+    body.querySelector('[data-share]')?.addEventListener('click', () => this.share());
   }
 
   async requireAuth() {
